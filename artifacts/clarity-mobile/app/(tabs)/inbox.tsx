@@ -12,6 +12,7 @@ import { ItemCard } from "@/components/ItemCard";
 import { TriageSheet } from "@/components/TriageSheet";
 import { useAppData } from "@/context/AppDataContext";
 import { useColors } from "@/hooks/useColors";
+import { isInboxItem } from "@/lib/itemFilters";
 import { AppItem } from "@/lib/types";
 
 export default function InboxScreen() {
@@ -24,9 +25,7 @@ export default function InboxScreen() {
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
 
-  const untriaged = items.filter(
-    (it) => !it.done && (!it.type || !it.area || !it.timing)
-  );
+  const untriaged = items.filter(isInboxItem);
 
   function openTriage(item: AppItem) {
     setSelected(item);
