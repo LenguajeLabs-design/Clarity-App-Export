@@ -2,7 +2,6 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React, { useState } from "react";
 import {
-  FlatList,
   Platform,
   SectionList,
   StyleSheet,
@@ -12,25 +11,28 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ItemCard } from "@/components/ItemCard";
+import { MorningBriefSheet } from "@/components/MorningBriefSheet";
 import { TriageSheet } from "@/components/TriageSheet";
 import { useAppData } from "@/context/AppDataContext";
 import { useColors } from "@/hooks/useColors";
+import { useBriefSettings } from "@/lib/briefSettings";
+import { isTodayItem } from "@/lib/itemFilters";
 import { AppItem } from "@/lib/types";
 
 export default function TodayScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { items, updateItem, deleteItem, markDone } = useAppData();
+  const { settings } = useBriefSettings();
   const [showDone, setShowDone] = useState(false);
+  const [briefOpen, setBriefOpen] = useState(false);
   const [selected, setSelected] = useState<AppItem | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
 
-  const todayActive = items.filter(
-    (it) => it.timing === "today" && !it.done
-  );
+  const todayActive = items.filter(isTodayItem);
   const todayDone = items.filter(
     (it) => it.done && it.doneAt && isToday(it.doneAt)
   );
@@ -84,39 +86,64 @@ export default function TodayScreen() {
             {dayLabel}
           </Text>
         </View>
-        <TouchableOpacity
-          onPress={() => {
-            if (Platform.OS !== "web") {
-              Haptics.selectionAsync();
-            }
-            setShowDone((v) => !v);
-          }}
-          style={[
-            styles.doneToggle,
-            {
-              backgroundColor: showDone ? colors.primary + "18" : colors.muted,
-              borderColor: showDone ? colors.primary : colors.border,
-              borderRadius: 20,
-            },
-          ]}
-        >
-          <Ionicons
-            name={showDone ? "eye" : "eye-outline"}
-            size={14}
-            color={showDone ? colors.primary : colors.mutedForeground}
-          />
-          <Text
+        <View style={styles.headerActions}>
+          {Platform.OS !== "web" && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={`Morning brief settings, ${settings.enabled ? "on" : "off"}`}
+              hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+              onPress={() => {
+                void Haptics.selectionAsync();
+                setBriefOpen(true);
+              }}
+              style={[
+                styles.headerPill,
+                {
+                  backgroundColor: settings.enabled ? colors.primary + "18" : colors.muted,
+                  borderColor: settings.enabled ? colors.primary : colors.border,
+                },
+              ]}
+            >
+              <Ionicons
+                name={settings.enabled ? "notifications" : "notifications-outline"}
+                size={16}
+                color={settings.enabled ? colors.primary : colors.mutedForeground}
+              />
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            onPress={() => {
+              if (Platform.OS !== "web") {
+                Haptics.selectionAsync();
+              }
+              setShowDone((v) => !v);
+            }}
             style={[
-              styles.doneToggleText,
+              styles.headerPill,
               {
-                color: showDone ? colors.primary : colors.mutedForeground,
-                fontFamily: "Inter_500Medium",
+                backgroundColor: showDone ? colors.primary + "18" : colors.muted,
+                borderColor: showDone ? colors.primary : colors.border,
               },
             ]}
           >
-            Done
-          </Text>
-        </TouchableOpacity>
+            <Ionicons
+              name={showDone ? "eye" : "eye-outline"}
+              size={14}
+              color={showDone ? colors.primary : colors.mutedForeground}
+            />
+            <Text
+              style={[
+                styles.doneToggleText,
+                {
+                  color: showDone ? colors.primary : colors.mutedForeground,
+                  fontFamily: "Inter_500Medium",
+                },
+              ]}
+            >
+              Done
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <SectionList
@@ -186,6 +213,9 @@ export default function TodayScreen() {
           if (selected) deleteItem(selected.id);
         }}
       />
+      {Platform.OS !== "web" && (
+        <MorningBriefSheet visible={briefOpen} onClose={() => setBriefOpen(false)} />
+      )}
     </View>
   );
 }
@@ -207,14 +237,20 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginTop: 2,
   },
-  doneToggle: {
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "stretch",
+    gap: 8,
+    marginTop: 6,
+  },
+  headerPill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
     borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 7,
-    marginTop: 6,
+    borderRadius: 20,
   },
   doneToggleText: {
     fontSize: 13,
