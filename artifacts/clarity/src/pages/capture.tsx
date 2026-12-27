@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useAppData } from "@/lib/useAppData";
 import { getApiUrl } from "@/lib/api";
+import { useFirebaseAuth } from "@/lib/firebase-auth";
 import { Button } from "@/components/ui/button";
 import { Sparkles, Zap, Plus, Trash2, Loader2, X, CheckCircle2 } from "lucide-react";
 import appIcon from "/clarity-ripple-v3.svg";
@@ -21,6 +22,7 @@ interface ParsedTask {
 
 export default function Capture() {
   const { addItem, addItemsBatch, addItemsBatchStructured, items } = useAppData();
+  const { user } = useFirebaseAuth();
   const [text, setText] = useState("");
   const [brainDumpMode, setBrainDumpMode] = useState(false);
   const [brainDumpTab, setBrainDumpTab] = useState<BrainDumpTab>("lines");
@@ -114,9 +116,11 @@ export default function Capture() {
     setAiError("");
     setParsedTasks([]);
     try {
+      if (!user) throw new Error("Sign in to use AI Brain Dump.");
+      const token = await user.getIdToken();
       const response = await fetch(getApiUrl("/api/parse-tasks"), {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ text: rawText }),
       });
       const data = await response.json() as { tasks?: ParsedTask[]; error?: string };

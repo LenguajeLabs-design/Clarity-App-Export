@@ -1,4 +1,6 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type RequestHandler } from "express";
+import { dailyAiLimit, limitFromEnv } from "../middlewares/daily-ai-limit";
+import { requireFirebaseUser } from "../middlewares/require-firebase-user";
 
 const router: IRouter = Router();
 
@@ -9,10 +11,24 @@ interface ParsedTask {
   timing?: string;
 }
 
-router.post("/parse-tasks", async (req, res) => {
-  const { text } = req.body as { text?: string };
+const requireUser = requireFirebaseUser({
+  projectId: (process.env["FIREBASE_PROJECT_ID"] ?? process.env["VITE_FIREBASE_PROJECT_ID"])?.trim(),
+  allowedEmails: (process.env["AI_ALLOWED_EMAILS"] ?? "")
+    .split(",")
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean),
+});
 
-  if (!text?.trim()) {
+const aiLimit = dailyAiLimit({
+  perUser: limitFromEnv("AI_DAILY_LIMIT_PER_USER", 30),
+  total: limitFromEnv("AI_DAILY_LIMIT_TOTAL", 200),
+});
+
+// Checked before the daily limit, so a rejected request doesn't use a turn.
+const requireText: RequestHandler = (req, res, next) => {
+  const text: unknown = req.body?.text;
+
+  if (typeof text !== "string" || !text.trim()) {
     res.status(400).json({ error: "No text provided" });
     return;
   }
@@ -21,6 +37,12 @@ router.post("/parse-tasks", async (req, res) => {
     res.status(400).json({ error: "Text too long — please keep Brain Dump under 5,000 characters." });
     return;
   }
+
+  next();
+};
+
+router.post("/parse-tasks", requireUser, requireText, aiLimit, async (req, res) => {
+  const { text } = req.body as { text: string };
 
   const baseUrl = process.env["AI_INTEGRATIONS_OPENAI_BASE_URL"];
   const apiKey = process.env["AI_INTEGRATIONS_OPENAI_API_KEY"];
@@ -39,6 +61,7 @@ router.post("/parse-tasks", async (req, res) => {
       },
       body: JSON.stringify({
         model: "gpt-4o-mini",
+        max_tokens: 4000,
         response_format: { type: "json_object" },
         messages: [
           {

@@ -119,6 +119,12 @@ Mobile-first ADHD task manager app built with React + Vite plus a native Expo cl
 - `EXPO_PUBLIC_FIREBASE_API_KEY`, `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN`, `EXPO_PUBLIC_FIREBASE_PROJECT_ID`, `EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET`, `EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `EXPO_PUBLIC_FIREBASE_APP_ID` — same Firebase configuration for Expo
 - `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` — OAuth client IDs used by Expo Google sign-in; client IDs are not secrets
 
+**AI Brain Dump protection:** `POST /api/parse-tasks` needs a Firebase sign-in token and has daily limits. Server settings, all optional if `VITE_FIREBASE_PROJECT_ID` is available when the server runs:
+- `FIREBASE_PROJECT_ID` — Firebase project the sign-in must come from (falls back to `VITE_FIREBASE_PROJECT_ID`)
+- `AI_ALLOWED_EMAILS` — comma-separated emails; when set, only these accounts can use the AI
+- `AI_DAILY_LIMIT_PER_USER` (30) and `AI_DAILY_LIMIT_TOTAL` (200) — requests per UTC day; counts reset when the server restarts
+- `LEGACY_SUPABASE_SYNC=true` — turns the retired `/api/clarity/*` routes back on, only to recover old data
+
 **Import:** Settings accepts localStorage dump format (`clarity_items`, `clarity_projects`) and standard Clarity exports (`{ items, projects, settings, syncedAt }`).
 
 **Theme:** `ThemeSync` component reads `settings.theme` ('light'|'dark'|'auto') and toggles `.dark` class on `<html>`.
