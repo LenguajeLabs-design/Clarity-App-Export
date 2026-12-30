@@ -1,12 +1,14 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import {
+  browserPopupRedirectResolver,
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
   signOut,
   type User,
 } from "firebase/auth";
-import { auth, isFirebaseConfigured } from "./firebase";
+import { auth, isFirebaseConfigured, signInResolverPreloaded } from "./firebase";
+import { expectsSession, rememberSession } from "./session-hint";
 
 interface FirebaseAuthContextValue {
   user: User | null;
@@ -37,6 +39,13 @@ export function FirebaseAuthProvider({ children }: { children: React.ReactNode }
   useEffect(() => {
     if (!auth) return;
     return onAuthStateChanged(auth, (nextUser) => {
+      rememberSession(Boolean(nextUser));
+      if (!nextUser && !signInResolverPreloaded && !expectsSession()) {
+        // The session ended. Restart so the sign-in screen can prepare its
+        // Google window before it is tapped.
+        window.location.reload();
+        return;
+      }
       setUser(nextUser);
       setIsReady(true);
     });
@@ -46,7 +55,7 @@ export function FirebaseAuthProvider({ children }: { children: React.ReactNode }
     if (!auth) return;
     setError("");
     try {
-      await signInWithPopup(auth, new GoogleAuthProvider());
+      await signInWithPopup(auth, new GoogleAuthProvider(), browserPopupRedirectResolver);
     } catch (signInError) {
       setError(authErrorMessage(signInError));
       throw signInError;
@@ -113,9 +122,13 @@ function SignInScreen() {
 
 export function FirebaseAuthGate({ children }: { children: React.ReactNode }) {
   const { isReady, isConfigured, user } = useFirebaseAuth();
+  const [opensLocally] = useState(expectsSession);
   if (!isConfigured) {
     return <SignInScreen />;
   }
+  // Show saved tasks at once. Edits made before Google answers are kept on this
+  // device and uploaded with the first cloud snapshot.
+  if (!isReady && opensLocally) return <>{children}</>;
   if (!isReady) {
     return <div className="min-h-screen bg-background flex items-center justify-center text-sm text-muted-foreground">Loading Clarity…</div>;
   }

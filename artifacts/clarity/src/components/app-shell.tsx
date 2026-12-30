@@ -1,7 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { BottomNav } from "./bottom-nav";
 import { useAppData } from "@/lib/useAppData";
 import { useSyncStatus } from "@/lib/useSyncStatus";
+import { useFirebaseAuth } from "@/lib/firebase-auth";
 import { Link, useLocation } from "wouter";
 import { PenLine, Cloud, CloudOff, Loader2, AlertCircle } from "lucide-react";
 const appIcon = `${import.meta.env.BASE_URL}clarity-ripple-v3.svg`;
@@ -11,10 +12,31 @@ const appIcon = `${import.meta.env.BASE_URL}clarity-ripple-v3.svg`;
  */
 function SyncArea() {
   const { status: syncStatus, lastSyncedAt, isFirebaseConfigured } = useSyncStatus();
+  const { isReady } = useFirebaseAuth();
+  const connecting = syncStatus === 'syncing' || !isReady;
+  const [isSlow, setIsSlow] = useState(false);
+
+  useEffect(() => {
+    setIsSlow(false);
+    if (!connecting) return;
+    const timer = window.setTimeout(() => setIsSlow(true), 8_000);
+    return () => window.clearTimeout(timer);
+  }, [connecting]);
 
   // Firebase is configured — show its passive status
   if (isFirebaseConfigured) {
-    if (syncStatus === 'syncing') {
+    if (connecting && isSlow) {
+      return (
+        <span
+          className="flex items-center gap-1 text-xs text-muted-foreground"
+          title="Your changes are saved on this device and will sync when Google can be reached."
+        >
+          <CloudOff className="w-3 h-3" />
+          Saved here, not synced
+        </span>
+      );
+    }
+    if (connecting) {
       return (
         <span className="flex items-center gap-1 text-xs text-muted-foreground">
           <Loader2 className="w-3 h-3 animate-spin" />

@@ -24,4 +24,12 @@ for (const name of await readdir(path.join(output, "assets"))) {
     assert.ok(!code.includes(forbidden), `Unexpected runtime dependency: ${forbidden}`);
   }
 }
-console.log("Static routes, project assets, mobile manifest, and backend independence verified.");
+const worker = await readFile(path.join(output, "sw.js"), "utf8");
+assert.ok(!/__(?:VERSION|BASE|ASSETS|PAGE)__/.test(worker), "Service worker placeholders were not filled in");
+const precached = JSON.parse(/^const ASSETS = (.*);$/m.exec(worker)[1]);
+assert.ok(precached.some((file) => file.endsWith(".js")) && precached.some((file) => file.endsWith(".css")));
+for (const file of precached) {
+  assert.ok(file.startsWith(base), `Precached file outside deployment base: ${file}`);
+  await stat(path.join(output, file.slice(base.length)));
+}
+console.log("Static routes, project assets, offline copy, mobile manifest, and backend independence verified.");

@@ -1,4 +1,5 @@
-import { copyFile, mkdir, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -11,3 +12,22 @@ for (const route of ["today", "inbox", "projects", "upcoming", "review", "done",
 }
 await copyFile(path.join(output, "index.html"), path.join(output, "404.html"));
 await writeFile(path.join(output, ".nojekyll"), "");
+
+// Service worker: everything needed to open the app, listed by its final name.
+const base = process.env.BASE_PATH ? `/${process.env.BASE_PATH.replace(/^\/+|\/+$/g, "")}/`.replace("//", "/") : "/";
+const page = await readFile(path.join(output, "index.html"), "utf8");
+const files = [
+  ...(await readdir(path.join(output, "assets"))).filter((name) => !name.endsWith(".map")).map((name) => `assets/${name}`),
+  "manifest.json", "clarity-ripple-v3.svg", "clarity-ripple-v3-192.png",
+];
+const hash = createHash("sha256").update(page);
+for (const file of files) hash.update(file).update(await readFile(path.join(output, file)));
+const values = {
+  __VERSION__: hash.digest("hex").slice(0, 16),
+  __BASE__: base,
+  __ASSETS__: files.map((file) => base + file),
+  __PAGE__: page,
+};
+const template = await readFile(new URL("./service-worker.template.js", import.meta.url), "utf8");
+const worker = template.replace(/__(?:VERSION|BASE|ASSETS|PAGE)__/g, (key) => JSON.stringify(values[key]));
+await writeFile(path.join(output, "sw.js"), worker);

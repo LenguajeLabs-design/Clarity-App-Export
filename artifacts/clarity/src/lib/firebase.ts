@@ -14,6 +14,7 @@ import {
   persistentMultipleTabManager,
   type Firestore,
 } from "firebase/firestore";
+import { expectsSession } from "./session-hint";
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY?.trim() ?? "",
@@ -26,6 +27,12 @@ const firebaseConfig = {
 
 export const isFirebaseConfigured = Object.values(firebaseConfig).every(Boolean);
 
+// On phones and Safari, passing this to initializeAuth makes startup wait for a
+// Google script. Only the sign-in screen needs it, so skip it when this browser
+// is already signed in. Loading it early there keeps the sign-in window from
+// being blocked as a pop-up.
+export const signInResolverPreloaded = !expectsSession();
+
 let app: FirebaseApp | null = null;
 let auth: Auth | null = null;
 let db: Firestore | null = null;
@@ -35,7 +42,7 @@ if (isFirebaseConfigured) {
   try {
     auth = initializeAuth(app, {
       persistence: [indexedDBLocalPersistence, browserLocalPersistence],
-      popupRedirectResolver: browserPopupRedirectResolver,
+      ...(signInResolverPreloaded ? { popupRedirectResolver: browserPopupRedirectResolver } : {}),
     });
   } catch {
     auth = getAuth(app);
